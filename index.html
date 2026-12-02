@@ -40,6 +40,9 @@ const CELLS="18,13,225;27,30,1251;22,18,692;17,39,4;20,27,417;18,31,328;38,37,26
   <input id="s" type="range" min="0" max="95" step="5" value="60" style="width:100%">
   <div class="hint">0% = كل نقطة لأقرب فرع بزمن الطريق. كل ما زاد، الحد ممكن يتحرك ناحية الفرع الأخف. الزرار يوزّع كل الفروع على السعات مرة واحدة؛ بعدها تغيير سعة فرع بيكبّر نطاقه فقط ويصغّر جيرانه بس.</div>
   <button id="auto">وزّع كل الفروع تلقائيًا</button>
+  <button id="scGoal">سيناريو الهدف: فلمنج −500، المنتزه +300، ميامي +200</button>
+  <button id="scBase">خط الأساس (بدون نقل أوردرات)</button>
+  <div class="hint">السيناريوهين محسوبين على داتا 25 نوفمبر – 1 ديسمبر بنفس النموذج، فالمقارنة بينهم سليمة. الأوردرات المنقولة بتمشي سلسلة: فلمنج ← السيوف ← ميامي ← المنتزه.</div>
   <br><label><input type="checkbox" id="pts" checked> أظهر المناطق (النقطة = منطقة، الحجم = الأوردرات)</label><br>
   <label><input type="checkbox" id="bnd" checked> حدود زون إسكندرية (الحقيقية من DAS)</label>
   <div>
@@ -133,6 +136,10 @@ function rebalance(){const K=Math.min(0.95,+$('s').value/100)*0.7,n=branches.len
   for(let it=0;it<400;it++){const cnt=countAreas(w);for(let i=0;i<n;i++)w[i]+=1.5*(tg[i]-cnt[i])/mean;project(w,K);}
   branches.forEach((b,i)=>{b.bias=w[i];b.cap0=b.cap;});}
 const autoAll=()=>{branches.forEach(b=>{b.bias=0;b.cap0=b.cap;});rebalance();prev=null;};
+// Ready-made scenarios (solved on the 25 Nov-1 Dec demand with the "max shift" slider at 60%; branch order = the list above, 8 branches):
+//  base = same model without moving load; goal = Fleming -500, Montazah +300, Miami +200 orders/day (Seyouf absorbs the chain)
+const SCEN={base:[1.6958,-0.3178,0.63,0.3672,0.6663,-0.2466,-2.0036,-0.7913],goal:[4.1206,1.1775,0.9149,-0.4981,-0.2005,-1.1178,-2.7301,-1.6664]};
+function applyScen(k){if(branches.length!==8||!SCEN[k])return false;$('s').value=60;branches.forEach((b,i)=>{b.bias=SCEN[k][i];b.cap0=b.cap;});prev=null;return true;}
 
 // ---------- zones from the grid ----------
 const BF=()=>turf.polygon([[...boundary.map(p=>[p[1],p[0]]),[boundary[0][1],boundary[0][0]]]]);
@@ -195,7 +202,7 @@ function draw(){
    `أوردرات في خلايا خارج حدود زون إسكندرية: <b>${outO.toFixed(0)}</b> أوردر/يوم (محسوبة على أقرب فرع)${dropped?`، وأوردرات بعيدة عن الشبكة لم تُحسب: ${dropped} في الأسبوع`:''}.`;
 }
 async function refresh(){if(busy){again=true;return;}busy=true;
-  try{do{again=false;setStatus('جاري حساب مسافات الشوارع…');await ensure();if(!inited){autoAll();inited=true;}draw();}while(again);setStatus('');}
+  try{do{again=false;setStatus('جاري حساب مسافات الشوارع…');await ensure();if(!inited){if(!applyScen('goal'))autoAll();inited=true;}draw();}while(again);setStatus('');}
   catch(e){setStatus('تعذّر الاتصال بخدمة حساب الشوارع (OSRM): '+(e&&e.message||e)+' — تأكد من الإنترنت وحدّث الصفحة.');}
   busy=false;}
 
@@ -209,6 +216,8 @@ $('kml').onclick=()=>{const f=geo().features.map(x=>x.geometry.coordinates.map(p
 ['pts','bnd'].forEach(id=>$(id).oninput=()=>draw());
 $('s').oninput=()=>draw();
 $('auto').onclick=()=>{autoAll();draw();};
+$('scGoal').onclick=()=>{if(applyScen('goal'))draw();else alert('السيناريوهات الجاهزة للـ 8 فروع الأصلية فقط');};
+$('scBase').onclick=()=>{if(applyScen('base'))draw();else alert('السيناريوهات الجاهزة للـ 8 فروع الأصلية فقط');};
 $('add').onclick=()=>{adding=true;alert('اضغط على الخريطة مكان الفرع الجديد');};
 map.on('click',e=>{if(!adding)return;adding=false;let k=1;while(branches.some(b=>b.n==='New branch '+k))k++;
   branches.push({n:'New branch '+k,lat:e.latlng.lat,lng:e.latlng.lng,o:null,dt:null,km:null,cap:1,bias:0,cap0:1});refresh();});
